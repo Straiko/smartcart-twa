@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SmartCart</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Inter',sans-serif;background:#0f0f13;color:#f0f0f5;min-height:100vh;overflow-x:hidden}
+:root{
+  --bg:#0f0f13;--surface:#1a1a24;--surface2:#22222f;--border:#2a2a3a;
+  --accent:#6c63ff;--accent2:#8b5cf6;--green:#22c55e;--red:#ef4444;
+  --yellow:#f59e0b;--text:#f0f0f5;--muted:#8888a8;
+}
+
+/* Header */
+.header{position:sticky;top:0;z-index:100;background:rgba(15,15,19,.95);backdrop-filter:blur(20px);padding:16px 20px 12px;border-bottom:1px solid var(--border)}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo-text{font-size:18px;font-weight:700;letter-spacing:-.5px}
+.logo-sub{font-size:11px;color:var(--muted);margin-top:-2px}
+.header-stats{display:flex;gap:16px}
+.stat{text-align:right}
+.stat-val{font-size:16px;font-weight:700;color:var(--accent)}
+.stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+
+/* Progress bar */
+.progress-wrap{background:var(--border);border-radius:99px;height:4px;margin-top:4px}
+.progress-bar{height:4px;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:99px;transition:width .5s ease}
+
+/* Route */
+.route-scroll{display:flex;gap:8px;padding:12px 20px;overflow-x:auto;scrollbar-width:none}
+.route-scroll::-webkit-scrollbar{display:none}
+.route-chip{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:99px;border:1px solid var(--border);white-space:nowrap;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;background:var(--surface);color:var(--muted)}
+.route-chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.route-chip.done{background:var(--green);border-color:var(--green);color:#fff;opacity:.7}
+.route-chip-num{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+
+/* Section */
+.section{margin:0 16px 8px;border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid var(--border)}
+.section-header{display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer;user-select:none}
+.section-icon{font-size:20px}
+.section-name{font-size:14px;font-weight:600;flex:1}
+.section-count{font-size:12px;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:99px}
+.section-chevron{color:var(--muted);transition:transform .3s;font-size:12px}
+.section.collapsed .section-chevron{transform:rotate(-90deg)}
+.section.collapsed .section-body{display:none}
+
+/* Item */
+.item{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);position:relative;overflow:hidden;transition:background .15s}
+.item:active{background:var(--surface2)}
+.item.checked{opacity:.5}
+.item.checked .item-name{text-decoration:line-through;color:var(--muted)}
+
+.checkbox{width:24px;height:24px;border-radius:8px;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;flex-shrink:0}
+.checkbox.checked{background:var(--green);border-color:var(--green)}
+.checkbox svg{opacity:0;transform:scale(.5);transition:all .2s}
+.checkbox.checked svg{opacity:1;transform:scale(1)}
+
+.item-info{flex:1;min-width:0}
+.item-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.item-price{font-size:14px;font-weight:600;color:var(--accent);flex-shrink:0}
+
+/* Swipe reveal */
+.item-swipe-bg{position:absolute;right:0;top:0;bottom:0;width:80px;background:var(--yellow);display:flex;align-items:center;justify-content:center;border-radius:0;font-size:22px;opacity:0;transition:opacity .2s}
+.item.swiped .item-swipe-bg{opacity:1}
+
+/* Replacement modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .3s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border-radius:24px 24px 0 0;padding:24px 20px;width:100%;transform:translateY(100%);transition:transform .35s cubic-bezier(.32,.72,0,1)}
+.modal-overlay.open .modal{transform:translateY(0)}
+.modal-handle{width:40px;height:4px;background:var(--border);border-radius:99px;margin:0 auto 20px}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:4px}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:20px}
+.alt-item{display:flex;align-items:center;gap:12px;padding:14px;background:var(--surface2);border-radius:14px;margin-bottom:10px;cursor:pointer;border:2px solid transparent;transition:all .2s}
+.alt-item:hover,.alt-item:active{border-color:var(--accent)}
+.alt-emoji{font-size:28px;width:44px;height:44px;background:var(--surface);border-radius:12px;display:flex;align-items:center;justify-content:center}
+.alt-info{flex:1}
+.alt-name{font-size:14px;font-weight:600}
+.alt-reason{font-size:12px;color:var(--muted);margin-top:2px}
+.alt-price{font-size:15px;font-weight:700;color:var(--green)}
+.btn-close{width:100%;padding:14px;border:none;border-radius:14px;background:var(--surface2);color:var(--text);font-size:15px;font-weight:600;cursor:pointer;margin-top:8px;font-family:inherit}
+
+/* Bottom bar */
+.bottom{position:fixed;bottom:0;left:0;right:0;padding:16px 20px calc(16px + env(safe-area-inset-bottom));background:rgba(15,15,19,.97);backdrop-filter:blur(20px);border-top:1px solid var(--border);z-index:100}
+.bottom-row{display:flex;gap:12px;align-items:center}
+.bottom-info{display:flex;gap:20px;flex:1}
+.bottom-stat{display:flex;flex-direction:column}
+.bottom-val{font-size:17px;font-weight:700}
+.bottom-lab{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
+.bag-hint{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 12px;font-size:11px;color:var(--muted);flex:1;text-align:center;line-height:1.4}
+.bag-hint span{color:var(--accent);font-weight:600}
+
+/* Toast */
+.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--green);color:#fff;padding:10px 20px;border-radius:99px;font-size:13px;font-weight:600;z-index:300;opacity:0;pointer-events:none;transition:all .3s;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Section spacer for bottom bar */
+.spacer{height:120px}
+
+/* Swipe tutorial */
+.tutorial{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 4px;display:flex;align-items:center;justify-content:center;gap:6px}
+.tutorial-arrow{animation:slideLR 1.5s ease-in-out infinite}
+@keyframes slideLR{0%,100%{transform:translateX(0)}50%{transform:translateX(-8px)}}
+
+/* Animations */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.section{animation:fadeIn .3s ease both}
+.section:nth-child(2){animation-delay:.05s}
+.section:nth-child(3){animation-delay:.1s}
+.section:nth-child(4){animation-delay:.15s}
+.section:nth-child(5){animation-delay:.2s}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div class="logo">
+      <div class="logo-icon">🛒</div>
+      <div>
+        <div class="logo-text">SmartCart</div>
+        <div class="logo-sub">Пятёрочка · Ленина 42</div>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="stat">
+        <div class="stat-val" id="totalPrice">₽1 240</div>
+        <div class="stat-label">бюджет</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="totalWeight">7.5 кг</div>
+        <div class="stat-label">вес</div>
+      </div>
+    </div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-bar" id="progressBar" style="width:0%"></div>
+  </div>
+</div>
+
+<div class="route-scroll" id="routeScroll"></div>
+
+<div id="sections"></div>
+
+<div class="tutorial">
+  <span class="tutorial-arrow">←</span>
+  Свайп влево по товару — увидите замену
+</div>
+
+<div class="spacer"></div>
+
+<div class="bottom">
+  <div class="bottom-row">
+    <div class="bottom-info">
+      <div class="bottom-stat">
+        <div class="bottom-val" id="checkedCount">0 / 12</div>
+        <div class="bottom-lab">товаров</div>
+      </div>
+      <div class="bottom-stat">
+        <div class="bottom-val" id="remainPrice">₽1 240</div>
+        <div class="bottom-lab">осталось</div>
+      </div>
+    </div>
+    <div class="bag-hint">🛍️ <span>1 шоппер</span><br>+ 1 пакет-майка</div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">⚡ План Б — замена</div>
+    <div class="modal-sub" id="modalSub">Нет нужной марки? Вот проверенные альтернативы:</div>
+    <div id="modalAlts"></div>
+    <button class="btn-close" onclick="closeModal()">Оставить оригинал</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// --- Data ---
+const CATEGORIES = [
+  {
+    id:'veg', name:'Овощи и фрукты', icon:'🥬', route:1,
+    items:[
+      {id:'v1',name:'Свёкла',qty:'1 кг',price:89,weight:1.0,alts:[
+        {name:'Свёкла «Аграрная»',reason:'Та же сорт, дешевле',price:72,emoji:'🟣'},
+        {name:'Морковь (замена)',reason:'Для борща подойдёт',price:45,emoji:'🥕'}
+      ]},
+      {id:'v2',name:'Капуста белокочанная',qty:'0.5 кг',price:35,weight:0.5,alts:[
+        {name:'Капуста «Фермерская»',reason:'Свежее поступление',price:29,emoji:'🥬'}
+      ]},
+      {id:'v3',name:'Картофель',qty:'1.5 кг',price:67,weight:1.5,alts:[
+        {name:'Картофель молодой',reason:'Быстрее варится',price:89,emoji:'🥔'}
+      ]},
+    ]
+  },
+  {
+    id:'bak', name:'Бакалея', icon:'🧂', route:2,
+    items:[
+      {id:'b1',name:'Масло подсолнечное',qty:'1 л',price:159,weight:0.9,alts:[
+        {name:'Масло «Слобода»',reason:'Рафинированное, без запаха',price:149,emoji:'🫙'},
+        {name:'Масло оливковое',reason:'Для жарки не годится',price:399,emoji:'🫒'}
+      ]},
+      {id:'b2',name:'Сахар',qty:'1 кг',price:69,weight:1.0,alts:[
+        {name:'Сахар тростниковый',reason:'Менее рафинирован',price:129,emoji:'🍬'}
+      ]},
+      {id:'b3',name:'Томатная паста',qty:'200 г',price:55,weight:0.2,alts:[
+        {name:'Паста «Помидорка»',reason:'Рейтинг 4.8 у ваших покупок',price:49,emoji:'🍅'}
+      ]},
+    ]
+  },
+  {
+    id:'frz', name:'Заморозка', icon:'❄️', route:3,
+    items:[
+      {id:'f1',name:'Пельмени «Сибирские»',qty:'800 г',price:289,weight:0.8,alts:[
+        {name:'Пельмени «Лепим сами»',reason:'Натуральный состав',price:319,emoji:'🥟'},
+        {name:'Вареники с картошкой',reason:'Быстрее готовить',price:199,emoji:'🥟'}
+      ]},
+    ]
+  },
+  {
+    id:'dairy', name:'Молочная продукция', icon:'🥛', route:4,
+    items:[
+      {id:'d1',name:'Молоко 3.2%',qty:'1 л',price:89,weight:1.0,alts:[
+        {name:'Молоко «Простоквашино»',reason:'Брали в прошлый раз',price:89,emoji:'🥛'},
+        {name:'Молоко «ВкусВилл»',reason:'Фермерское',price:119,emoji:'🥛'}
+      ]},
+      {id:'d2',name:'Сметана 20%',qty:'400 г',price:119,weight:0.4,alts:[
+        {name:'Сметана «Домик в деревне»',reason:'Стабильная жирность',price:109,emoji:'🫙'}
+      ]},
+      {id:'d3',name:'Масло сливочное 82.5%',qty:'200 г',price:189,weight:0.2,alts:[
+        {name:'Масло «Вологодское»',reason:'Традиционный рецепт',price:209,emoji:'🧈'}
+      ]},
+    ]
+  },
+  {
+    id:'checkout', name:'Касса', icon:'💳', route:5,
+    items:[
+      {id:'c1',name:'Пакет-майка',qty:'1 шт',price:5,weight:0.02,alts:[]},
+    ]
+  }
+];
+
+const state = { checked: new Set(), activeSection: 'veg' };
+
+// --- Render Route ---
+function renderRoute() {
+  const el = document.getElementById('routeScroll');
+  el.innerHTML = CATEGORIES.map((cat,i) => {
+    const allIds = cat.items.map(x=>x.id);
+    const doneAll = allIds.every(id => state.checked.has(id));
+    const isCurrent = !doneAll && !CATEGORIES.slice(0,i).every(c=>c.items.every(x=>state.checked.has(x.id)));
+    const cls = doneAll ? 'done' : (isCurrent ? 'active' : '');
+    return `<div class="route-chip ${cls}" onclick="scrollToSection('${cat.id}')">
+      <div class="route-chip-num">${cat.route}</div>${cat.icon} ${cat.name}
+    </div>`;
+  }).join('');
+}
+
+// --- Render Sections ---
+function renderSections() {
+  const el = document.getElementById('sections');
+  el.innerHTML = CATEGORIES.map(cat => {
+    const done = cat.items.filter(x=>state.checked.has(x.id)).length;
+    const total = cat.items.length;
+    return `<div class="section" id="sec-${cat.id}">
+      <div class="section-header" onclick="toggleSection('${cat.id}')">
+        <div class="section-icon">${cat.icon}</div>
+        <div class="section-name">${cat.name}</div>
+        <div class="section-count">${done}/${total}</div>
+        <div class="section-chevron">▼</div>
+      </div>
+      <div class="section-body">
+        ${cat.items.map(item => renderItem(item)).join('')}
+      </div>
+    </div>`;
+  }).join('');
+  attachSwipe();
+}
+
+function renderItem(item) {
+  const checked = state.checked.has(item.id);
+  return `<div class="item ${checked?'checked':''}" id="item-${item.id}" data-id="${item.id}">
+    <div class="item-swipe-bg">🔄</div>
+    <div class="checkbox ${checked?'checked':''}" onclick="toggleItem('${item.id}')">
+      <svg width="14" height="10" viewBox="0 0 14 10" fill="none">
+        <path d="M1 5L5 9L13 1" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="item-info">
+      <div class="item-name">${item.name}</div>
+      <div class="item-meta">${item.qty} · ${item.weight} кг</div>
+    </div>
+    <div class="item-price">₽${item.price}</div>
+  </div>`;
+}
+
+// --- Toggle ---
+function toggleItem(id) {
+  if (state.checked.has(id)) state.checked.delete(id);
+  else state.checked.add(id);
+  updateStats();
+  renderRoute();
+
+  const item = document.getElementById('item-'+id);
+  const cb = item.querySelector('.checkbox');
+  item.classList.toggle('checked', state.checked.has(id));
+  cb.classList.toggle('checked', state.checked.has(id));
+
+  if (state.checked.has(id)) {
+    showToast('✅ Вычеркнуто!');
+    if (window.Telegram?.WebApp) Telegram.WebApp.HapticFeedback.impactOccurred('light');
+  }
+  updateSectionCounts();
+}
+
+function toggleSection(id) {
+  const sec = document.getElementById('sec-'+id);
+  sec.classList.toggle('collapsed');
+}
+
+function scrollToSection(id) {
+  const el = document.getElementById('sec-'+id);
+  if (el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// --- Stats ---
+function updateStats() {
+  const allItems = CATEGORIES.flatMap(c=>c.items);
+  const total = allItems.length;
+  const checked = allItems.filter(x=>state.checked.has(x.id)).length;
+  const totalCost = allItems.reduce((s,x)=>s+x.price,0);
+  const remainCost = allItems.filter(x=>!state.checked.has(x.id)).reduce((s,x)=>s+x.price,0);
+
+  document.getElementById('checkedCount').textContent = `${checked} / ${total}`;
+  document.getElementById('remainPrice').textContent = `₽${remainCost}`;
+  document.getElementById('progressBar').style.width = `${Math.round(checked/total*100)}%`;
+}
+
+function updateSectionCounts() {
+  CATEGORIES.forEach(cat => {
+    const done = cat.items.filter(x=>state.checked.has(x.id)).length;
+    const el = document.querySelector(`#sec-${cat.id} .section-count`);
+    if (el) el.textContent = `${done}/${cat.items.length}`;
+  });
+}
+
+// --- Swipe ---
+function attachSwipe() {
+  document.querySelectorAll('.item').forEach(el => {
+    let startX = 0, isDragging = false;
+    el.addEventListener('touchstart', e => { startX = e.touches[0].clientX; isDragging = false; }, {passive:true});
+    el.addEventListener('touchmove', e => {
+      const dx = e.touches[0].clientX - startX;
+      isDragging = true;
+      if (dx < -30) el.style.transform = `translateX(${Math.max(dx, -80)}px)`;
+    }, {passive:true});
+    el.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - startX;
+      el.style.transform = '';
+      if (isDragging && dx < -60) {
+        const id = el.dataset.id;
+        openModal(id);
+      }
+    });
+    // Desktop: click price to open modal
+    el.querySelector('.item-price')?.addEventListener('click', () => openModal(el.dataset.id));
+  });
+}
+
+// --- Modal ---
+function openModal(itemId) {
+  const item = CATEGORIES.flatMap(c=>c.items).find(x=>x.id===itemId);
+  if (!item || !item.alts.length) { showToast('Замен не найдено'); return; }
+
+  document.getElementById('modalSub').textContent = `Замена для «${item.name}»:`;
+  document.getElementById('modalAlts').innerHTML = item.alts.map((alt,i) =>
+    `<div class="alt-item" onclick="selectAlt('${itemId}',${i})">
+      <div class="alt-emoji">${alt.emoji}</div>
+      <div class="alt-info">
+        <div class="alt-name">${alt.name}</div>
+        <div class="alt-reason">${alt.reason}</div>
+      </div>
+      <div class="alt-price">₽${alt.price}</div>
+    </div>`
+  ).join('');
+
+  state._currentItem = itemId;
+  document.getElementById('modal').classList.add('open');
+  if (window.Telegram?.WebApp) Telegram.WebApp.HapticFeedback.impactOccurred('medium');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+function selectAlt(itemId, altIdx) {
+  const item = CATEGORIES.flatMap(c=>c.items).find(x=>x.id===itemId);
+  const alt = item.alts[altIdx];
+  item.name = alt.name;
+  item.price = alt.price;
+  closeModal();
+  renderSections();
+  updateStats();
+  showToast(`✅ Заменено на «${alt.name}»`);
+}
+
+// --- Toast ---
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+// --- Init ---
+document.getElementById('modal').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
+renderRoute();
+renderSections();
+updateStats();
+
+if (window.Telegram?.WebApp) {
+  Telegram.WebApp.ready();
+  Telegram.WebApp.expand();
+}
+</script>
+</body>
+</html>
